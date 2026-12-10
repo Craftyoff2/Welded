@@ -18,9 +18,6 @@
     .scope-strip button{background:none;border:0;color:var(--orange2);font-weight:700;cursor:pointer}
     .scope-actions{display:flex;gap:8px;flex-shrink:0}
     .scope-actions button{padding:6px 9px;border:1px solid #614029;border-radius:7px;background:#2a211b;white-space:nowrap}
-    .area-nav-button{border:0;background:transparent;color:#aab0b4;border-radius:9px;padding:11px 12px;text-align:left;display:flex;gap:12px;align-items:center;transition:.18s;cursor:pointer}
-    .area-nav-button:hover{background:#202326;color:white}
-    .area-nav-button .ico{width:18px;text-align:center;font-size:16px}
     .pending-mag-list{display:grid;gap:8px;margin-top:12px}
     .pending-mag-item{border:1px solid var(--line);border-radius:10px;background:#141719;padding:13px 15px}
     .pending-mag-item summary{cursor:pointer;font-size:13px;font-weight:600;line-height:1.5}
@@ -43,13 +40,7 @@
   screen.id = 'page-program';
   content.prepend(screen);
 
-  const areaButton = document.createElement('button');
-  areaButton.type = 'button';
-  areaButton.className = 'area-nav-button';
-  areaButton.innerHTML = '<span class="ico">⇄</span>Všechny oblasti';
-  areaButton.title = 'Zpět na výběr všech oblastí';
-  areaButton.onclick = () => goToProgramPicker();
-  document.querySelector('.nav')?.append(areaButton);
+  const courseNav = document.getElementById('courseNav');
 
   let activeProgram = null;
   const allQuestions = () => data.questions || [];
@@ -66,11 +57,8 @@
 
   function openCategoryScreen(draw) {
     activeProgram = null;
-    document.querySelectorAll('.section').forEach(section => section.classList.remove('active'));
-    screen.classList.add('active');
-    document.querySelectorAll('.nav button').forEach(button => button.classList.remove('active'));
-    document.getElementById('crumb').textContent = 'Výběr oblasti';
-    document.getElementById('sidebar').classList.remove('open');
+    courseNav.hidden = true;
+    originalShowPage('program');
     draw();
   }
 
@@ -79,9 +67,9 @@
 
   function drawRoot() {
     screen.innerHTML = `<div class="program-screen">
-      <div class="eyebrow">ZKOUŠKOVNÍK · PŘÍPRAVA KE ZKOUŠKÁM</div>
-      <h2 class="page-title">Vyberte si oblast přípravy</h2>
-      <p class="sub">Vyberte oblast přípravy. Otázky a pokrok zůstávají uložené v tomto zařízení.</p>
+      <div class="eyebrow">CLicense · PŘÍPRAVA KE ZKOUŠKÁM</div>
+      <h2 class="page-title">Kurzy</h2>
+      <p class="sub">Vyberte kurz a metodu přípravy.</p>
       <div class="program-grid">
         <button class="program-card" id="chooseWelding"><span class="program-icon">⚡</span><h3>Svářečák</h3><p>Příprava na svářečské zkoušky podle metody svařování.</p><span class="program-tag">MMA · MAG</span></button>
         <button class="program-card" id="chooseDriving"><span class="program-icon">▰</span><h3>Řidičáky</h3><p>Výběr skupiny řidičského oprávnění.</p><span class="program-tag">B · C · T</span></button>
@@ -119,10 +107,8 @@
 
   function enterTrainer(program) {
     activeProgram = program;
-    document.querySelectorAll('.section').forEach(section => section.classList.remove('active'));
-    document.querySelectorAll('.nav button').forEach(button => button.classList.remove('active'));
-    document.getElementById('page-overview').classList.add('active');
-    document.getElementById('crumb').textContent = `Svářečák / ${program}`;
+    courseNav.hidden = false;
+    window.showPage('overview');
     const overview = document.getElementById('page-overview');
     let strip = document.getElementById('programScopeStrip');
     if (!strip) {
@@ -133,22 +119,6 @@
     strip.className = 'scope-strip';
     strip.innerHTML = `<span>Aktivní příprava: <b>Svářečák · ${program === 'MMA' ? 'MMA (Elektroda)' : 'MAG (CO₂)'}</b>${program === 'MAG' ? ' · zatím společné bezpečnostní otázky pro metodu 135' : ''}</span><span class="scope-actions"><button type="button" id="changeMethod">Změnit metodu</button></span>`;
     document.getElementById('changeMethod').onclick = goToWeldingMethods;
-    const overviewHeader = overview.querySelector('.header-row');
-    if (overviewHeader && !overviewHeader.querySelector('.overview-actions')) {
-      const newTestButton = overviewHeader.querySelector(':scope > button');
-      if (newTestButton) {
-        const actions = document.createElement('div');
-        actions.className = 'overview-actions';
-        const backButton = document.createElement('button');
-        backButton.type = 'button';
-        backButton.className = 'btn';
-        backButton.textContent = '← Zpět na výběr kategorií';
-        backButton.onclick = goToProgramPicker;
-        newTestButton.replaceWith(actions);
-        actions.append(backButton, newTestButton);
-      }
-    }
-    document.getElementById('menuToggle').setAttribute('aria-expanded','false');
     overview.querySelector('#pendingMagNotice')?.remove();
     render();
     if (program === 'MAG') {
@@ -199,7 +169,7 @@
         for (const category of categories) {
           options.push(`<option value="cat::${escapeHtml(category)}">${escapeHtml(category)} (všechny varianty)</option>`);
           const variants = [...new Map(allowed.filter(q => q.category === category && q.variation !== undefined).map(q => [q.variation, q.sectionTitle || `${category} /${q.variation}/`])).entries()].sort((a,b) => a[0]-b[0]);
-          for (const [number,title] of variants) options.push(`<option value="var::${escapeHtml(category)}::${number}">${escapeHtml(category)} /${number}/ · ${escapeHtml(title)}</option>`);
+          for (const [number,title] of variants) options.push(`<option value="var::${escapeHtml(category)}::${number}">${escapeHtml(title)}</option>`);
         }
         select.innerHTML = options.join('');
         if ([...select.options].some(option => option.value === oldValue)) select.value = oldValue;
@@ -253,16 +223,17 @@
 
   const originalShowPage = window.showPage;
   window.showPage = function(name) {
-    if (!activeProgram) {
-      drawRoot();
+    if (name === 'program' || (!activeProgram && !['database', 'settings', 'downloads'].includes(name))) {
+      goToProgramPicker();
       return;
     }
     const result = originalShowPage(name);
-    const pageNames = {overview:'Přehled',exam:'Spustit test',practice:'Procvičování',database:'Databáze otázek',statistics:'Statistiky',settings:'Nastavení',session:'Průběh testu',results:'Výsledky'};
-    document.getElementById('crumb').textContent = `${activeProgram} · ${pageNames[name] || 'Příprava'}`;
+    const pageNames = {overview:'Přehled',exam:'Spustit test',practice:'Procvičování',database:'Databáze otázek',statistics:'Statistiky',settings:'Nastavení',downloads:'Instalace',session:'Průběh testu',results:'Výsledky'};
+    if (activeProgram && !['database', 'settings', 'downloads'].includes(name)) {
+      document.getElementById('crumb').textContent = `${activeProgram} · ${pageNames[name] || 'Příprava'}`;
+    }
     return result;
   };
 
-  // Start with the area chooser rather than dropping directly into the welding dashboard.
   goToProgramPicker();
 })();

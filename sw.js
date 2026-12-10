@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'welded-pwa-';
-const CACHE_NAME = `${CACHE_PREFIX}v4`;
+const CACHE_NAME = `${CACHE_PREFIX}v13`;
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -29,6 +29,8 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  if (url.pathname.startsWith(new URL('./downloads/', self.registration.scope).pathname)) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
